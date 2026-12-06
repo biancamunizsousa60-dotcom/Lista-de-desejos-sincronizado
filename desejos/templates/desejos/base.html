@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Wishlist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-white font-sans antialiased">
+    <nav class="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+            <a href="/" class="font-bold text-lg tracking-tight bg-gradient-to-r from-pink-500 via-red-500 to-yellow-500 bg-clip-text text-transparent">
+                SocialWishlist
+            </a>
+            <div class="flex items-center gap-4 text-sm">
+                {% if user.is_authenticated %}
+                    <a href="{% url 'vitrine' user.username %}" class="text-zinc-300 hover:text-white">@{{ user.username }}</a>
+                    <a href="/accounts/logout/" class="bg-zinc-800 px-3 py-1.5 rounded-lg hover:bg-zinc-700">Sair</a>
+                {% else %}
+                    <a href="/accounts/login/" class="bg-gradient-to-r from-pink-600 to-purple-600 px-4 py-1.5 rounded-lg font-medium">
+                        Entrar com Google / Insta
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto pb-16">
+        {% block content %}
+        <div class="p-8 text-center">
+            <h1 class="text-3xl font-bold mb-2">Sua Lista de Desejos no Link da Bio</h1>
+            <p class="text-zinc-400 mb-8">Monte sua vitrine, compartilhe no Instagram e receba presentes.</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {% for u in usuarios %}
+                    <a href="{% url 'vitrine' u.username %}" class="p-4 bg-zinc-900 border border-zinc-800 rounded-xl hover:border-pink-500">
+                        <p class="font-semibold">@{{ u.username }}</p>
+                    </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endblock %}
+    </main>
+</body>
+</html>

@@ -1,0 +1,221 @@
+{% extends 'desejos/base.html' %}
+
+{% block content %}
+<!-- Capa e Perfil estilo Instagram -->
+<div class="relative">
+    <div class="h-44 sm:h-60 w-full bg-zinc-800 overflow-hidden">
+        <img src="{{ perfil.foto_capa_url }}" class="w-full h-full object-cover opacity-85">
+    </div>
+    <div class="px-4 sm:px-8 pb-6 border-b border-zinc-800">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between -mt-12 sm:-mt-16 mb-4 gap-4">
+            <div class="flex items-end gap-4">
+                <div class="p-1 rounded-full bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600 shrink-0">
+                    <img src="{{ perfil.foto_perfil_url }}" class="w-24 h-24 sm:w-32 sm:h-32 rounded-full object-cover border-4 border-zinc-950 bg-zinc-900">
+                </div>
+                <div class="pb-1">
+                    <div class="flex items-center gap-3">
+                        <h1 class="text-xl sm:text-2xl font-bold">@{{ dono.username }}</h1>
+                        <span class="text-xs bg-zinc-800 text-zinc-300 px-2.5 py-0.5 rounded-full">
+                            {{ produtos|length }} desejos
+                        </span>
+                    </div>
+                    <p class="text-zinc-400 text-sm mt-1">{{ perfil.bio|default:"Minha lista de desejos oficial" }}</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <button onclick="copiarLinkBio()" id="btnCopiar"
+                        class="bg-zinc-800 hover:bg-zinc-700 text-white font-medium px-3 py-2 rounded-xl text-xs sm:text-sm">
+                    🔗 Copiar Link da Bio
+                </button>
+                {% if eh_dono %}
+                <button onclick="document.getElementById('modalPerfil').classList.remove('hidden')" 
+                        class="bg-zinc-800 hover:bg-zinc-700 text-white font-medium px-3 py-2 rounded-xl text-xs sm:text-sm">
+                    Editar Perfil
+                </button>
+                <button onclick="document.getElementById('modalAdd').classList.remove('hidden')" 
+                        class="bg-gradient-to-r from-pink-600 to-purple-600 hover:opacity-90 text-white font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm">
+                    + Adicionar Produtos
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Categorias (Destaques estilo Instagram) -->
+        <div class="flex gap-2 overflow-x-auto pt-2 pb-1">
+            <a href="{% url 'vitrine' dono.username %}" 
+               class="px-4 py-1.5 rounded-full text-xs font-medium {% if not request.GET.categoria %}bg-white text-black{% else %}bg-zinc-900 border border-zinc-800 hover:border-pink-500{% endif %}">
+                Todos
+            </a>
+            {% for cat in categorias %}
+            <a href="?categoria={{ cat.id }}" 
+               class="px-4 py-1.5 rounded-full text-xs font-medium {% if request.GET.categoria == cat.id|stringformat:'s' %}bg-white text-black{% else %}bg-zinc-900 border border-zinc-800 hover:border-pink-500{% endif %}">
+                {{ cat.nome }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Grade de Produtos em Colunas (Estilo Loja) -->
+<div class="p-4 sm:p-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+    {% for item in produtos %}
+    <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden flex flex-col justify-between group {% if not item.visivel %}opacity-40{% endif %}">
+        <div>
+            <a href="{{ item.link_afiliado }}" target="_blank" rel="noopener noreferrer" class="block aspect-square bg-zinc-800 overflow-hidden relative">
+                <img src="{{ item.imagem_url }}" alt="{{ item.nome }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+            </a>
+            <div class="p-3">
+                <p class="font-bold text-pink-400 text-sm">{{ item.preco }}</p>
+                <a href="{{ item.link_afiliado }}" target="_blank" rel="noopener noreferrer" class="text-xs sm:text-sm font-medium line-clamp-2 hover:underline mt-1 text-zinc-100">
+                    {{ item.nome }}
+                </a>
+            </div>
+        </div>
+
+        <div class="px-3 pb-3 pt-2 border-t border-zinc-800/80 flex items-center justify-between">
+            <!-- Logo/Badge da Origem -->
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded tracking-wider
+                {% if item.origem == 'shopee' %}bg-orange-500/20 text-orange-400 border border-orange-500/30
+                {% elif item.origem == 'shein' %}bg-white/10 text-white border border-white/20
+                {% else %}bg-zinc-800 text-zinc-400{% endif %}">
+                {{ item.get_origem_display }}
+            </span>
+
+            <!-- Ações do Dono ou Visitante -->
+            <div class="flex items-center gap-2 text-xs">
+                {% if eh_dono %}
+                    <button onclick="abrirModalEditar('{{ item.id }}', '{{ item.nome|escapejs }}', '{{ item.preco|escapejs }}', '{{ item.imagem_url|escapejs }}')" 
+                            title="Editar" class="text-zinc-400 hover:text-white">✏️</button>
+                    <a href="{% url 'alternar_visibilidade' item.id %}" title="Ocultar/Mostrar" class="text-zinc-400 hover:text-white">
+                        {% if item.visivel %}👁️{% else %}🚫{% endif %}
+                    </a>
+                    <a href="{% url 'excluir_produto' item.id %}" title="Excluir" class="text-red-400 hover:text-red-300">🗑️</a>
+                {% elif user.is_authenticated %}
+                    <a href="{% url 'clonar_produto' item.id %}" class="bg-zinc-800 hover:bg-pink-600 px-2.5 py-1 rounded text-[11px] font-medium transition">
+                        + Minha Lista
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-span-full text-center py-16">
+        <p class="text-zinc-500 mb-3">Nenhum produto cadastrado nesta vitrine ainda.</p>
+        {% if eh_dono %}
+        <button onclick="document.getElementById('modalAdd').classList.remove('hidden')" class="text-pink-400 hover:underline text-sm">
+            Clique aqui para adicionar seu primeiro desejo
+        </button>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+function copiarLinkBio() {
+    navigator.clipboard.writeText(window.location.href);
+    const btn = document.getElementById('btnCopiar');
+    btn.innerText = '✅ Link Copiado!';
+    setTimeout(() => { btn.innerText = '🔗 Copiar Link da Bio'; }, 2000);
+}
+</script>
+
+{% if eh_dono %}
+<!-- Modal Adicionar -->
+<div id="modalAdd" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="font-bold text-lg">Adicionar Produtos</h2>
+            <button onclick="document.getElementById('modalAdd').classList.add('hidden')" class="text-zinc-400 hover:text-white">✕</button>
+        </div>
+        <form method="POST" action="{% url 'adicionar_produto' %}" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">Cole 1 ou vários links (1 por linha):</label>
+                <textarea name="links" rows="4" required placeholder="https://shopee.com.br/produto-1&#10;https://br.shein.com/produto-2"
+                          class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2.5 text-sm focus:border-pink-500 outline-none"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Categoria</label>
+                    <input type="text" name="categoria" placeholder="Ex: Beleza" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm focus:border-pink-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-zinc-400 mb-1">Preço (Opcional)</label>
+                    <input type="text" name="preco" placeholder="R$ 49,90" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm focus:border-pink-500 outline-none">
+                </div>
+            </div>
+            <button type="submit" class="w-full bg-pink-600 hover:bg-pink-500 py-2.5 rounded-xl font-semibold text-sm">
+                Salvar e Converter Afiliado
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Editar Produto -->
+<div id="modalEdit" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="font-bold text-lg">Editar Produto</h2>
+            <button onclick="document.getElementById('modalEdit').classList.add('hidden')" class="text-zinc-400 hover:text-white">✕</button>
+        </div>
+        <form id="formEdit" method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">Nome do Produto</label>
+                <input type="text" id="editNome" name="nome" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">Preço</label>
+                <input type="text" id="editPreco" name="preco" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">Link da Imagem (URL da foto)</label>
+                <input type="url" id="editImg" name="imagem_url" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm">
+            </div>
+            <button type="submit" class="w-full bg-pink-600 hover:bg-pink-500 py-2.5 rounded-xl font-semibold text-sm">
+                Salvar Alterações
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Editar Perfil -->
+<div id="modalPerfil" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="font-bold text-lg">Editar Perfil</h2>
+            <button onclick="document.getElementById('modalPerfil').classList.add('hidden')" class="text-zinc-400 hover:text-white">✕</button>
+        </div>
+        <form method="POST" action="{% url 'editar_perfil' %}" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">Bio</label>
+                <input type="text" name="bio" value="{{ perfil.bio }}" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">URL da Foto de Perfil</label>
+                <input type="url" name="foto_perfil_url" value="{{ perfil.foto_perfil_url }}" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-zinc-400 mb-1">URL da Foto de Capa</label>
+                <input type="url" name="foto_capa_url" value="{{ perfil.foto_capa_url }}" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-2 text-sm">
+            </div>
+            <button type="submit" class="w-full bg-pink-600 hover:bg-pink-500 py-2.5 rounded-xl font-semibold text-sm">
+                Atualizar Perfil
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+function abrirModalEditar(id, nome, preco, img) {
+    document.getElementById('formEdit').action = '/editar/' + id + '/';
+    document.getElementById('editNome').value = nome;
+    document.getElementById('editPreco').value = preco;
+    document.getElementById('editImg').value = img;
+    document.getElementById('modalEdit').classList.remove('hidden');
+}
+</script>
+{% endif %}
+{% endblock %}
