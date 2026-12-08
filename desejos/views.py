@@ -3,12 +3,15 @@ from django.contrib.auth.models import User
 from django.contrib.auth.decorators import login_required
 from .models import Produto, Categoria, Perfil
 from .utils import gerar_link_afiliado, detectar_origem, extrair_dados_produto
+from .shopee import buscar_produto_shopee
+
 
 def home(request):
     if request.user.is_authenticated:
         return redirect('vitrine', username=request.user.username)
     usuarios = User.objects.all()[:12]
     return render(request, 'desejos/base.html', {'usuarios': usuarios})
+
 
 def vitrine(request, username):
     dono = get_object_or_404(User, username=username)
@@ -32,6 +35,7 @@ def vitrine(request, username):
         'eh_dono': request.user == dono
     })
 
+
 @login_required
 def adicionar_produto(request):
     if request.method == 'POST':
@@ -48,18 +52,38 @@ def adicionar_produto(request):
             if 'http' in url:
                 # Extrai apenas a URL caso venha com texto compartilhado do app
                 url_limpa = 'http' + url.split('http', 1)[1].split()[0]
-                info = extrair_dados_produto(url_limpa)
+                origem = detectar_origem(url_limpa)
+
+                # Tenta buscar via API oficial se for link da Shopee
+                dados_shopee = None
+                if 'shopee' in url_limpa.lower() or 'shp.ee' in url_limpa.lower():
+                    dados_shopee = buscar_produto_shopee(url_limpa)
+
+                if dados_shopee:
+                    nome_final = dados_shopee['nome']
+                    preco_final = preco_manual if preco_manual else dados_shopee['preco']
+                    imagem_final = dados_shopee['imagem_url']
+                    afiliado_final = dados_shopee['link_afiliado']
+                else:
+                    # Fallback para o extrator padrão (outras lojas ou caso a API não retorne)
+                    info = extrair_dados_produto(url_limpa)
+                    nome_final = info['nome']
+                    preco_final = preco_manual if preco_manual else info['preco']
+                    imagem_final = info['imagem_url']
+                    afiliado_final = gerar_link_afiliado(url_limpa)
+
                 Produto.objects.create(
                     dono=request.user,
                     categoria=categoria,
-                    nome=info['nome'],
-                    preco=preco_manual if preco_manual else info['preco'],
-                    imagem_url=info['imagem_url'],
+                    nome=nome_final,
+                    preco=preco_final,
+                    imagem_url=imagem_final,
                     link_original=url_limpa,
-                    link_afiliado=gerar_link_afiliado(url_limpa),
-                    origem=detectar_origem(url_limpa)
+                    link_afiliado=afiliado_final,
+                    origem=origem
                 )
     return redirect('vitrine', username=request.user.username)
+
 
 @login_required
 def importar_direto(request):
@@ -80,6 +104,7 @@ def importar_direto(request):
         )
     return redirect('vitrine', username=request.user.username)
 
+
 @login_required
 def alternar_visibilidade(request, produto_id):
     produto = get_object_or_404(Produto, id=produto_id, dono=request.user)
@@ -87,11 +112,13 @@ def alternar_visibilidade(request, produto_id):
     produto.save()
     return redirect('vitrine', username=request.user.username)
 
+
 @login_required
 def excluir_produto(request, produto_id):
     produto = get_object_or_404(Produto, id=produto_id, dono=request.user)
     produto.delete()
     return redirect('vitrine', username=request.user.username)
+
 
 @login_required
 def clonar_para_minha_lista(request, produto_id):
@@ -107,6 +134,7 @@ def clonar_para_minha_lista(request, produto_id):
     )
     return redirect('vitrine', username=request.user.username)
 
+
 @login_required
 def editar_produto(request, produto_id):
     produto = get_object_or_404(Produto, id=produto_id, dono=request.user)
@@ -118,6 +146,7 @@ def editar_produto(request, produto_id):
             produto.imagem_url = nova_img
         produto.save()
     return redirect('vitrine', username=request.user.username)
+
 
 @login_required
 def editar_perfil(request):
